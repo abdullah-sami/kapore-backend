@@ -1,9 +1,9 @@
-# from django.contrib import admin
+from django.contrib import admin
 from django.urls import path, include
 
 
 urlpatterns = [
-    # path('', admin.site.urls),
+    path('', admin.site.urls),
     path('api/v1/customers/',  include('apps.customers.urls')),
     path('api/v1/inventory/',  include('apps.inventory.urls')),
     path('api/v1/sales/',      include('apps.sales.urls')),

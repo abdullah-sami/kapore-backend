@@ -16,10 +16,11 @@ urlpatterns = [
     path('auth/refresh/', AdminRefreshView.as_view()),
 
     # Me
+    path('', AdminMeView.as_view()),
     path('me/', AdminMeView.as_view()),
 
     # User management (superadmin only)
-    path('users/',        AdminUserListCreateView.as_view()),
+    path('users/', AdminUserListCreateView.as_view()),
     path('users/<uuid:pk>/', AdminUserDetailView.as_view()),
 
     # Logs
