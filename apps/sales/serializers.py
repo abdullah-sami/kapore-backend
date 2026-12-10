@@ -180,6 +180,14 @@ class OrderListSerializer(serializers.ModelSerializer):
         ]
 
 
+class AdminOrderListSerializer(OrderListSerializer):
+    """Admin list row. The queryset must select_related('billing_info')."""
+    customer_name = serializers.CharField(source='billing_info.full_name', read_only=True)
+
+    class Meta(OrderListSerializer.Meta):
+        fields = OrderListSerializer.Meta.fields + ['customer_name']
+
+
 class OrderStatusUpdateSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=Order.Status.choices)
     note   = serializers.CharField(required=False, allow_blank=True)

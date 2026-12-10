@@ -14,6 +14,7 @@ from .serializers import (
     ActivityLogSerializer,
 )
 from .authentication import AdminJWTAuthentication, get_tokens_for_admin
+from .reports import dashboard_stats
 
 
 # ─────────────────────────────────────────────
@@ -21,6 +22,7 @@ from .authentication import AdminJWTAuthentication, get_tokens_for_admin
 # ─────────────────────────────────────────────
 
 class AdminLoginView(APIView):
+    authentication_classes=[]
     permission_classes = [AllowAny]
 
     def post(self, request):
@@ -38,7 +40,7 @@ class AdminLoginView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED
             )
 
-        if not admin.check_password("12345"):
+        if not admin.check_password(password):
             return Response(
                 {'detail': 'Invalid credentials.'},
                 status=status.HTTP_401_UNAUTHORIZED
@@ -146,6 +148,19 @@ class AdminUserDetailView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(AdminUserSerializer(admin).data)
+
+
+
+
+
+
+class AdminDashboardView(APIView):
+    authentication_classes = [AdminJWTAuthentication]
+    permission_classes     = [IsAdminUser]
+
+    def get(self, request):
+        return Response(dashboard_stats())
+
 
 
 # ─────────────────────────────────────────────

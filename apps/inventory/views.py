@@ -4,7 +4,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
 
-from common.permissions import IsAdminUser
+from common.permissions import IsAdminUser, IsSuperAdmin
 from common.pagination import StandardPagination
 from apps.admin_panel.authentication import AdminJWTAuthentication
 from .models import Category, Product, ProductImage, ProductVariant, Stock

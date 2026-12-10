@@ -45,12 +45,12 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
-# CSRF_TRUSTED_ORIGINS = ['http://127.0.0.1:8000/', 'http://localhost:8000/']
 CSRF_TRUSTED_ORIGINS = [
-    origin.strip() for origin in config('CSRF_TRUSTED_ORIGINS', default='').split(',') if origin.strip()
+    "http://localhost:5173",   # store frontend
+    "http://localhost:5174",   # admin panel
+    "http://127.0.0.1:8000",
 ]
 
-# CSRF_ALLOW_ALL_ORIGINS = True
 
 ROOT_URLCONF = 'kapore.urls'
 
@@ -119,7 +119,10 @@ SIMPLE_JWT = {
     'BLACKLIST_AFTER_ROTATION': True,
 }
 
-CORS_ALLOWED_ORIGINS = config('CORS_ALLOWED_ORIGINS', default='').split(',')
+CORS_ALLOWED_ORIGINS = [       # django-cors-headers
+    "http://localhost:5173",
+    "http://localhost:5174",
+]
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LANGUAGE_CODE = 'en-us'

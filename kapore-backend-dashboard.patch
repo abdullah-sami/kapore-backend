@@ -1,0 +1,191 @@
+diff --git a/apps/admin_panel/reports.py b/apps/admin_panel/reports.py
+new file mode 100644
+index 0000000..ac5cb45
+--- /dev/null
++++ b/apps/admin_panel/reports.py
+@@ -0,0 +1,72 @@
++"""
++Read-only aggregates for the admin dashboard.
++"""
++from datetime import datetime, time, timedelta
++from decimal import Decimal
++
++from django.db.models import Count, Q, Sum
++from django.db.models.functions import TruncDate
++from django.utils import timezone
++
++from apps.customers.models import Customer
++from apps.sales.models import Order
++
++CHART_DAYS = 30
++
++# Orders in these states do not count towards revenue.
++NON_REVENUE_STATUSES = [Order.Status.CANCELLED, Order.Status.REFUNDED]
++
++
++def dashboard_stats():
++    """
++    Three queries in total: status counts, daily revenue, customer counts.
++    All dates are in the project time zone (settings.TIME_ZONE).
++    """
++    today       = timezone.localdate()
++    yesterday   = today - timedelta(days=1)
++    month_start = today.replace(day=1)
++    chart_start = today - timedelta(days=CHART_DAYS - 1)
++    zero        = Decimal('0.00')
++
++    def start_of(day):
++        return timezone.make_aware(datetime.combine(day, time.min))
++
++    # order_by() clears Meta.ordering, which would otherwise break GROUP BY
++    order_counts = {value: 0 for value in Order.Status.values}
++    for row in Order.objects.order_by().values('status').annotate(n=Count('id')):
++        order_counts[row['status']] = row['n']
++
++    # One grouped query covers the chart, today, yesterday and month-to-date.
++    # Filtering on the raw datetime keeps the placed_at index usable.
++    rows = (
++        Order.objects
++        .filter(placed_at__gte=start_of(min(chart_start, month_start, yesterday)))
++        .exclude(status__in=NON_REVENUE_STATUSES)
++        .order_by()
++        .annotate(day=TruncDate('placed_at'))
++        .values('day')
++        .annotate(revenue=Sum('total'))
++    )
++    daily = {row['day']: row['revenue'] for row in rows}
++
++    customers = Customer.objects.aggregate(
++        total=Count('id'),
++        new_this_month=Count('id', filter=Q(created_at__gte=start_of(month_start))),
++    )
++
++    chart_days = [chart_start + timedelta(days=i) for i in range(CHART_DAYS)]
++
++    return {
++        'today_revenue':       f"{daily.get(today, zero):.2f}",
++        'yesterday_revenue':   f"{daily.get(yesterday, zero):.2f}",
++        'month_revenue':       f"{sum((v for d, v in daily.items() if d >= month_start), zero):.2f}",
++        'pending_orders':      order_counts[Order.Status.PENDING],
++        'total_customers':     customers['total'],
++        'new_customers_month': customers['new_this_month'],
++        'order_counts':        order_counts,
++        # numbers (not strings) so the chart can plot them directly
++        'revenue_chart': [
++            {'date': day.isoformat(), 'revenue': float(daily.get(day, zero))}
++            for day in chart_days
++        ],
++    }
+diff --git a/apps/admin_panel/urls.py b/apps/admin_panel/urls.py
+index ee837cd..cab589a 100644
+--- a/apps/admin_panel/urls.py
++++ b/apps/admin_panel/urls.py
+@@ -7,6 +7,7 @@ from .views import (
+     AdminUserListCreateView,
+     AdminUserDetailView,
+     ActivityLogListView,
++    AdminDashboardView,
+ )
+ 
+ urlpatterns = [
+@@ -23,6 +24,9 @@ urlpatterns = [
+     path('users/', AdminUserListCreateView.as_view()),
+     path('users/<uuid:pk>/', AdminUserDetailView.as_view()),
+ 
++    # Dashboard
++    path('reports/dashboard/', AdminDashboardView.as_view()),
++
+     # Logs
+     path('activity-logs/', ActivityLogListView.as_view()),
+ ]
+\ No newline at end of file
+diff --git a/apps/admin_panel/views.py b/apps/admin_panel/views.py
+index cdf7b05..c55db40 100644
+--- a/apps/admin_panel/views.py
++++ b/apps/admin_panel/views.py
+@@ -14,6 +14,7 @@ from .serializers import (
+     ActivityLogSerializer,
+ )
+ from .authentication import AdminJWTAuthentication, get_tokens_for_admin
++from .reports import dashboard_stats
+ 
+ 
+ # ─────────────────────────────────────────────
+@@ -148,6 +149,18 @@ class AdminUserDetailView(APIView):
+         return Response(AdminUserSerializer(admin).data)
+ 
+ 
++# ─────────────────────────────────────────────
++# Dashboard
++# ─────────────────────────────────────────────
++
++class AdminDashboardView(APIView):
++    authentication_classes = [AdminJWTAuthentication]
++    permission_classes     = [IsAdminUser]
++
++    def get(self, request):
++        return Response(dashboard_stats())
++
++
+ # ─────────────────────────────────────────────
+ # Activity logs
+ # ─────────────────────────────────────────────
+diff --git a/apps/sales/serializers.py b/apps/sales/serializers.py
+index 528bcc0..5e3d720 100644
+--- a/apps/sales/serializers.py
++++ b/apps/sales/serializers.py
+@@ -180,6 +180,14 @@ class OrderListSerializer(serializers.ModelSerializer):
+         ]
+ 
+ 
++class AdminOrderListSerializer(OrderListSerializer):
++    """Admin list row. The queryset must select_related('billing_info')."""
++    customer_name = serializers.CharField(source='billing_info.full_name', read_only=True)
++
++    class Meta(OrderListSerializer.Meta):
++        fields = OrderListSerializer.Meta.fields + ['customer_name']
++
++
+ class OrderStatusUpdateSerializer(serializers.Serializer):
+     status = serializers.ChoiceField(choices=Order.Status.choices)
+     note   = serializers.CharField(required=False, allow_blank=True)
+diff --git a/apps/sales/views.py b/apps/sales/views.py
+index 8658fd8..efc3658 100644
+--- a/apps/sales/views.py
++++ b/apps/sales/views.py
+@@ -25,6 +25,7 @@ from .serializers import (
+     CouponSerializer,
+     OrderSerializer,
+     OrderListSerializer,
++    AdminOrderListSerializer,
+     OrderStatusUpdateSerializer,
+     GuestOrderTrackSerializer,
+ )
+@@ -494,7 +495,7 @@ class AdminOrderListView(APIView):
+ 
+         paginator = StandardPagination()
+         page      = paginator.paginate_queryset(qs, request)
+-        return paginator.get_paginated_response(OrderListSerializer(page, many=True).data)
++        return paginator.get_paginated_response(AdminOrderListSerializer(page, many=True).data)
+ 
+ 
+ class AdminOrderDetailView(APIView):
+diff --git a/kapore/urls.py b/kapore/urls.py
+index 54f3555..5aba452 100644
+--- a/kapore/urls.py
++++ b/kapore/urls.py
+@@ -3,11 +3,12 @@ from django.urls import path, include
+ 
+ 
+ urlpatterns = [
+-    path('', admin.site.urls),
+     path('api/v1/customers/',  include('apps.customers.urls')),
+     path('api/v1/inventory/',  include('apps.inventory.urls')),
+     path('api/v1/sales/',      include('apps.sales.urls')),
+     path('api/v1/finance/',    include('apps.finance.urls')),
+     path('api/v1/admin/',      include('apps.admin_panel.urls')),
+     path('api/v1/accounting/', include('apps.accounting.urls')),
++    # Keep last: the admin's catch-all would otherwise swallow every /api/ route
++    path('', admin.site.urls),
+ ]
+\ No newline at end of file
