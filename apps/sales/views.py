@@ -27,6 +27,7 @@ from .serializers import (
     OrderListSerializer,
     OrderStatusUpdateSerializer,
     GuestOrderTrackSerializer,
+    AdminOrderListSerializer
 )
 from .utils import generate_order_number, build_variant_label
 
@@ -395,8 +396,8 @@ class CheckoutView(APIView):
 # ─────────────────────────────────────────────
 
 class CustomerOrderListView(APIView):
-    authentication_classes = []
-    permission_classes     = [AllowAny]
+    authentication_classes = [CustomerJWTAuthentication]
+    permission_classes     = [IsCustomer]
 
     def get(self, request):
         orders = (
@@ -495,7 +496,7 @@ class AdminOrderListView(APIView):
 
         paginator = StandardPagination()
         page      = paginator.paginate_queryset(qs, request)
-        return paginator.get_paginated_response(OrderListSerializer(page, many=True).data)
+        return paginator.get_paginated_response(AdminOrderListSerializer(page, many=True).data)
 
 
 class AdminOrderDetailView(APIView):
