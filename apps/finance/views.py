@@ -37,6 +37,7 @@ class PaymentStatusView(APIView):
     Public — guests look up by order_number + phone (tracked via order).
     Registered customers can also use this without extra auth.
     """
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def get(self, request, order_number):
@@ -58,6 +59,7 @@ class PaymentSubmitView(APIView):
     No-op if method is COD — returns a clear message.
     Can resubmit if previously rejected (admin note will be visible).
     """
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request, order_number):

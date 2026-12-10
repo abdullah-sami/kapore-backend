@@ -52,6 +52,7 @@ def active_product_qs():
 # ─────────────────────────────────────────────
 
 class CategoryListView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def get(self, request):
@@ -67,6 +68,7 @@ class CategoryListView(APIView):
 
 
 class CategoryDetailView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def get(self, request, slug):
@@ -86,6 +88,7 @@ class CategoryDetailView(APIView):
 # ─────────────────────────────────────────────
 
 class ProductListView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def get(self, request):
@@ -110,6 +113,7 @@ class ProductListView(APIView):
 
 
 class ProductDetailView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def get(self, request, slug):

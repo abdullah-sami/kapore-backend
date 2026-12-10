@@ -21,6 +21,7 @@ from .authentication import AdminJWTAuthentication, get_tokens_for_admin
 # ─────────────────────────────────────────────
 
 class AdminLoginView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):
@@ -66,6 +67,7 @@ class AdminLogoutView(APIView):
 
 class AdminRefreshView(APIView):
     """Thin wrapper — in production use simplejwt's TokenRefreshView directly."""
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):

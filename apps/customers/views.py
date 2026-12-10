@@ -21,6 +21,7 @@ from .authentication import CustomerJWTAuthentication, get_tokens_for_customer
 # ─────────────────────────────────────────────
 
 class CustomerRegisterView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):
@@ -35,6 +36,7 @@ class CustomerRegisterView(APIView):
 
 
 class CustomerLoginView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):
@@ -65,6 +67,7 @@ class CustomerLogoutView(APIView):
 
 
 class CustomerRefreshView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):
